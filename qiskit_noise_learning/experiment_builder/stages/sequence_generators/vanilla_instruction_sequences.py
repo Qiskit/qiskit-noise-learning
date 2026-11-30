@@ -32,6 +32,24 @@ _IDENTITY_PERMUTATION_SET = frozenset({("Z", "Z"), ("X", "X"), ("Y", "Y")})
 class VanillaInstructionSequences(AddInstructionSequences):
     """Generate vanilla instruction sequences for each target gate.
 
+    For each target gate, nine instruction sequences are generated, one for each ordered
+    pair of Paulis from ``X``, ``Y``, and ``Z``. To determine the distance parities, the
+    coupling map is restricted to the qubits acted on by the target gate. Within each
+    connected component, qubits are grouped by the parity of their shortest-path distance
+    from the lowest-indexed qubit.
+
+    Each instruction sequence consists of three fragments:
+
+    * The start fragment contains the preparation gate followed by a
+      :class:`~.PartialPauliPermutation` that maps ``Z`` to the first Pauli of the pair on
+      even-parity qubits and to the second Pauli on odd-parity qubits. Only the mapping of
+      ``Z`` is specified on the target gate's qubits. Qubits outside the target gate's
+      support retain the identity permutation.
+    * The repeatable fragment contains two consecutive applications of the target gate,
+      allowing experiments with even numbers of target gate applications.
+    * The end fragment contains the inverse partial Pauli permutation followed by the
+      measurement gate. The inverse permutation maps the selected Paulis back to ``Z``.
+
     Args:
         prep_gate: The preparation gate. If ``None``, defaults to the gate named ``"P"``.
         meas_gate: The measurement gate. If ``None``, defaults to the gate named ``"M"``.
