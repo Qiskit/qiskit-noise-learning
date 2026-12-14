@@ -250,6 +250,25 @@ def test_supplied_measurement_layer_is_named_by_its_annotation(backend):
     assert gate_names == {"layer", "readout", "P"}
 
 
+@pytest.mark.parametrize("site", ["before", "after"])
+def test_preserves_inject_noise_site(backend, site):
+    """``prepare_vanilla_program`` propagates ``InjectNoise.site`` into the fidelity model."""
+    circuit = QuantumCircuit(backend.num_qubits)
+    with circuit.box([Twirl(), InjectNoise("layer", site=site)]):
+        circuit.cz(*PAIR)
+
+    program = prepare_vanilla_program(
+        backend,
+        [circuit[0]],
+        num_randomizations=2,
+        shots_per_randomization=8,
+        fragment_depths=[2],
+    )
+    model = load(program.passthrough_data).fidelity_model
+
+    assert model.noise_site["layer"] == site
+
+
 @pytest.mark.parametrize(
     ("build_instructions", "match"),
     [

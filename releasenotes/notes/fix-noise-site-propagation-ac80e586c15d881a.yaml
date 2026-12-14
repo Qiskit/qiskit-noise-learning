@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    Propagated :class:`samplomatic.InjectNoise` site annotations from
+    :class:`~.QiskitGate` through :class:`~.ModelGate` into
+    :class:`~.PauliLindbladModel`, and added a warning when an explicit
+    ``noise_site`` entry conflicts with a unitary gate's ``InjectNoise`` site.

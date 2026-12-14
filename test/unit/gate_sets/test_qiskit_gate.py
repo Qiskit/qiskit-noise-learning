@@ -15,7 +15,7 @@ from itertools import product
 import pytest
 from qiskit.circuit import Annotation, ClassicalRegister, QuantumCircuit
 from qiskit.quantum_info import Clifford
-from samplomatic import Tag
+from samplomatic import InjectNoise, Tag, Twirl
 
 from qiskit_noise_learning.gate_sets import ModelGate, QiskitGate
 
@@ -377,3 +377,44 @@ def test_to_instruction_of_an_empty_gate():
 
     assert len(instruction.qubits) == 3
     assert list(instruction.operation.body.data) == []
+
+
+@pytest.mark.parametrize("site", ["before", "after"])
+def test_inject_noise_site_propagates_to_model_gate(site):
+    """An ``InjectNoise`` annotation's site propagates to ``model_gate.noise_site``."""
+    gate = QiskitGate(
+        "L0",
+        QuantumCircuit(2),
+        [0, 1],
+        annotations=[Twirl(), InjectNoise("L0", site=site)],
+    )
+    assert gate.model_gate.noise_site == site
+
+
+def test_model_gate_noise_site_none_without_inject_noise():
+    """Without ``InjectNoise``, ``model_gate.noise_site`` remains ``None``."""
+    gate = QiskitGate("L0", QuantumCircuit(2), [0, 1])
+    assert gate.model_gate.noise_site is None
+
+
+def test_conflicting_inject_noise_sites_raise():
+    """Multiple ``InjectNoise`` annotations on one gate must agree on ``site``."""
+    agreeing = QiskitGate(
+        "L0",
+        QuantumCircuit(2),
+        [0, 1],
+        annotations=[Twirl(), InjectNoise("a", site="before"), InjectNoise("b", site="before")],
+    )
+    assert agreeing.model_gate.noise_site == "before"
+
+    with pytest.raises(ValueError, match="conflicting InjectNoise sites"):
+        QiskitGate(
+            "L0",
+            QuantumCircuit(2),
+            [0, 1],
+            annotations=[
+                Twirl(),
+                InjectNoise("a", site="before"),
+                InjectNoise("b", site="after"),
+            ],
+        )
