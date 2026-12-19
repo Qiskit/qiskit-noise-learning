@@ -12,17 +12,22 @@ A Python toolkit for randomization-based quantum noise characterization.
 
 ## Installation
 
-You can install `qiskit-noise-learning` via pip from the GitHub repository (`main` branch):
+You can install `qiskit-noise-learning` via pip from PyPI:
 
 ```bash
-pip install "git+https://github.com/Qiskit/qiskit-noise-learning@main"
-
+pip install qiskit-noise-learning
 ```
 
 For visualization support, include the visualization dependencies:
 
 ```bash
-pip install "qiskit-noise-learning[vis] @ git+https://github.com/Qiskit/qiskit-noise-learning@main"
+pip install "qiskit-noise-learning[vis]"
+```
+
+To install the latest development version from the `main` branch on GitHub:
+
+```bash
+pip install "git+https://github.com/Qiskit/qiskit-noise-learning@main"
 ```
 
 See the [contribution guidelines](CONTRIBUTING.md) for developer dependencies and editable
