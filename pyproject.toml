@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools", "setuptools_scm"]
+requires = ["setuptools>=77.0.1", "setuptools_scm"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "qiskit-noise-learning"
 dynamic = ["version"]
 description = "A toolkit for randomization-based quantum noise characterization."
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE.txt"]
 requires-python = ">=3.11"
 authors = [
     { name = "Ian Hincks", email = "ian.hincks@ibm.com" }
