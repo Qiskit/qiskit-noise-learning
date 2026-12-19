@@ -90,9 +90,12 @@ class PauliLindbladModel(LinearMap[GeneratorIndex, FidelityIndex]):
             preparation and measurement layers must be built from I and X only.
         noise_site: A dictionary specifying, for each gate name, whether the noise model occurs
             before or after the gate, indicated with strings ``"before"`` and ``"after"``. Any
-            unspecified values for the gate set will be populated with default values: ``"after"``
-            for unitary gates and pure preparation gates, and ``"before"`` for pure measurement. An
-            error will be raised if a value for pure measurement or preparation is specified that
+            unspecified values for the gate set will be populated with defaults: the gate's own
+            ``noise_site`` (for example, from an :class:`samplomatic.InjectNoise` annotation on a
+            :class:`~.QiskitGate`) if present, otherwise ``"after"`` for unitary gates and pure
+            preparation gates, and ``"before"`` for pure measurement. A warning is issued if an
+            explicit value for a unitary gate conflicts with its gate-level ``noise_site``, and an
+            error is raised if a value for pure measurement or preparation is specified that
             differs from the default.
 
     Raises:
@@ -656,7 +659,7 @@ def _validate_and_complete_noise_site_dict(
 
     noise_site = noise_site.copy() if noise_site else dict()
 
-    for name in gate_set:
+    for name, gate in gate_set.items():
         if name in prep_names:
             if name in noise_site:
                 if noise_site[name] != "after":
@@ -673,8 +676,16 @@ def _validate_and_complete_noise_site_dict(
             if name in noise_site:
                 if noise_site[name] not in ["before", "after"]:
                     raise ValueError("Noise site can only take values 'before' or 'after'.")
+                if gate.noise_site is not None and noise_site[name] != gate.noise_site:
+                    warnings.warn(
+                        f"Noise site for gate {name!r} is set to {noise_site[name]!r}, which "
+                        f"conflicts with the gate's InjectNoise annotation site "
+                        f"{gate.noise_site!r}.",
+                        UserWarning,
+                        stacklevel=3,
+                    )
             else:
-                noise_site[name] = "after"
+                noise_site[name] = gate.noise_site if gate.noise_site is not None else "after"
 
     return noise_site
 

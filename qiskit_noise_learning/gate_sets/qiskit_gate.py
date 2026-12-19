@@ -24,7 +24,7 @@ from qiskit.circuit import (
     QuantumRegister,
 )
 from qiskit.quantum_info import Clifford
-from samplomatic import Tag, Twirl
+from samplomatic import InjectNoise, Tag, Twirl
 
 from .gate import Gate, int_sequence_to_str
 from .model_gate import ModelGate
@@ -86,6 +86,8 @@ class QiskitGate(Gate):
             never measured into.
         ValueError: If any qubit of ``circuit`` is measured into more than one classical bit.
         ValueError: If ``annotations`` does not include a :class:`samplomatic.Twirl` annotation.
+        ValueError: If ``annotations`` includes multiple :class:`samplomatic.InjectNoise`
+            annotations with conflicting ``site`` values.
     """
 
     def __init__(
@@ -142,6 +144,16 @@ class QiskitGate(Gate):
             self._annotations.append(Tag(name))
         if not any(isinstance(annotation, Twirl) for annotation in self._annotations):
             raise ValueError("Annotations must include a ''Twirl'' annotation.")
+        inject_sites = {
+            annotation.site.name.lower()
+            for annotation in self._annotations
+            if isinstance(annotation, InjectNoise)
+        }
+        if len(inject_sites) > 1:
+            raise ValueError(
+                f"Gate {name!r} has conflicting InjectNoise sites: {sorted(inject_sites)}."
+            )
+        self._inject_noise_site = next(iter(inject_sites), None)
 
     @property
     def circuit(self) -> QuantumCircuit:
@@ -249,6 +261,7 @@ class QiskitGate(Gate):
             meas_idxs=self.meas_idxs,
             prep_idxs=self.prep_idxs,
             latex_str=self._latex_str,
+            noise_site=self._inject_noise_site,
         )
 
     def draw(self, *args, **kwargs):

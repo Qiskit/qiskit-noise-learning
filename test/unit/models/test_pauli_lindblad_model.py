@@ -15,12 +15,14 @@ from itertools import combinations, product
 
 import numpy as np
 import pytest
+from qiskit.circuit import QuantumCircuit
 from qiskit.circuit.library import CZGate, XGate
 from qiskit.quantum_info import Clifford, QubitSparsePauli, QubitSparsePauliList
 from qiskit.transpiler import CouplingMap
+from samplomatic import InjectNoise, Twirl
 
 from qiskit_noise_learning.data import ModelData
-from qiskit_noise_learning.gate_sets import ModelGate, ModelGateSet
+from qiskit_noise_learning.gate_sets import ModelGate, ModelGateSet, QiskitGateSet
 from qiskit_noise_learning.math import IndexedVector
 from qiskit_noise_learning.models import GeneratorIndex, PauliLindbladModel, RateSpace
 from qiskit_noise_learning.sequences import FidelityIndex
@@ -1119,3 +1121,80 @@ def test_rate_space_contains(generators_cz):
     assert GeneratorIndex("nope", cz_generator) not in rate_space
     # a non-GeneratorIndex object
     assert "not a generator index" not in rate_space
+
+
+@pytest.mark.parametrize("site", ["before", "after"])
+def test_noise_site_inherited_from_inject_noise_annotation(site):
+    """Unitary gates inherit ``InjectNoise.site`` when ``noise_site`` omits them."""
+    qc = QuantumCircuit(2)
+    with qc.box([Twirl(), InjectNoise("cz_gate", site=site)]):
+        qc.cz(0, 1)
+
+    gate_set = QiskitGateSet(2)
+    gate_set.add_box_as_gate(qc[0], name="cz_gate")
+
+    k_local_model = PauliLindbladModel.k_local(gate_set, k=1)
+    assert k_local_model.noise_site["cz_gate"] == site
+
+    direct_model = PauliLindbladModel(gate_set, k_local_model.generators)
+    assert direct_model.noise_site["cz_gate"] == site
+
+
+def test_noise_site_defaults_to_after_when_no_inject_noise():
+    """Unitary gates without ``InjectNoise`` fall back to ``'after'`` without warning."""
+    qc = QuantumCircuit(2)
+    with qc.box([Twirl()]):
+        qc.cz(0, 1)
+
+    gate_set = QiskitGateSet(2)
+    gate_set.add_box_as_gate(qc[0], name="cz_gate")
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        model = PauliLindbladModel.k_local(gate_set, k=1)
+        assert model.noise_site["cz_gate"] == "after"
+        explicit_model = PauliLindbladModel.k_local(gate_set, k=1, noise_site={"cz_gate": "before"})
+        assert explicit_model.noise_site["cz_gate"] == "before"
+    assert not caught
+
+
+@pytest.mark.parametrize(
+    ("annotated_site", "explicit_site"),
+    [("before", "after"), ("after", "before")],
+)
+def test_noise_site_conflict_with_inject_noise_warns(annotated_site, explicit_site):
+    """An explicit ``noise_site`` conflicting with ``InjectNoise`` warns and honors explicit."""
+    qc = QuantumCircuit(2)
+    with qc.box([Twirl(), InjectNoise("cz_gate", site=annotated_site)]):
+        qc.cz(0, 1)
+
+    gate_set = QiskitGateSet(2)
+    gate_set.add_box_as_gate(qc[0], name="cz_gate")
+
+    with pytest.warns(UserWarning, match="conflicts with the gate's InjectNoise annotation site"):
+        model = PauliLindbladModel.k_local(gate_set, k=1, noise_site={"cz_gate": explicit_site})
+    assert model.noise_site["cz_gate"] == explicit_site
+
+
+def test_noise_site_matching_inject_noise_and_measurement_default_do_not_warn():
+    """Matching explicit sites and measurement boxes with default ``InjectNoise`` do not warn."""
+    qc = QuantumCircuit(2, 2)
+    with qc.box([Twirl(), InjectNoise("cz_gate", site="before")]):
+        qc.cz(0, 1)
+    with qc.box([Twirl(), InjectNoise("readout")]):
+        qc.measure([0, 1], [0, 1])
+
+    gate_set = QiskitGateSet(2, add_default_spam=False)
+    gate_set.add_preparation(name="P")
+    gate_set.add_box_as_gate(qc[0], name="cz_gate")
+    gate_set.add_box_as_gate(qc[1], name="readout")
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        model = PauliLindbladModel.k_local(
+            gate_set,
+            k=1,
+            noise_site={"cz_gate": "before"},
+        )
+    assert not caught
+    assert model.noise_site == {"P": "after", "cz_gate": "before", "readout": "before"}

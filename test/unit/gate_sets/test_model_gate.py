@@ -160,3 +160,15 @@ def test_hash():
 def test_latex_str():
     assert ModelGate("L0", qubit_idxs=[0]).latex_str is None
     assert ModelGate("L0", qubit_idxs=[0], latex_str=r"\Lambda_0").latex_str == r"\Lambda_0"
+
+
+def test_noise_site():
+    assert ModelGate("L0", qubit_idxs=[0]).noise_site is None
+    gate_before = ModelGate("L0", qubit_idxs=[0], noise_site="before")
+    gate_after = ModelGate("L0", qubit_idxs=[0], noise_site="after")
+    assert gate_before.noise_site == "before"
+    assert gate_after.noise_site == "after"
+    assert gate_before != gate_after
+
+    with pytest.raises(ValueError, match="must be 'before', 'after', or None"):
+        ModelGate("L0", qubit_idxs=[0], noise_site="middle")

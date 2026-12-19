@@ -14,7 +14,7 @@
 
 from collections.abc import Iterable, Iterator
 from functools import cached_property
-from typing import Self, overload
+from typing import Literal, Self, overload
 
 from qiskit.circuit import QuantumCircuit
 from qiskit.quantum_info import (
@@ -40,11 +40,14 @@ class ModelGate(Gate):
         meas_idxs: The physical qubit indices that this gate measures.
         prep_idxs: The physical qubit indices that this gate prepares, or resets.
         latex_str: An optional LaTeX string for rendering this gate.
+        noise_site: Optional noise-site specification (``"before"`` or ``"after"``) carried from
+            an annotation such as :class:`samplomatic.InjectNoise`, or ``None`` if unspecified.
 
     Raises:
         ValueError: If both ``cliffords`` and ``qubit_idxs`` are not specified.
         ValueError: If any of the elements of ``cliffords`` have mismatched length of qubit indices
             and number of qubits of the Clifford.
+        ValueError: If ``noise_site`` is not ``None``, ``"before"``, or ``"after"``.
     """
 
     def __init__(
@@ -55,9 +58,14 @@ class ModelGate(Gate):
         meas_idxs: Iterable[int] = (),
         prep_idxs: Iterable[int] = (),
         latex_str: str | None = None,
+        noise_site: Literal["before", "after"] | None = None,
     ):
         if cliffords is None and qubit_idxs is None:
             raise ValueError("At least one of 'cliffords' or 'qubit_idxs' must be specified.")
+        if noise_site not in (None, "before", "after"):
+            raise ValueError(
+                f"`noise_site` must be 'before', 'after', or None, got {noise_site!r}."
+            )
 
         clifford_qubit_idxs = set()
         self._cliffords = []
@@ -74,6 +82,7 @@ class ModelGate(Gate):
         if not clifford_qubit_idxs.issubset(qubit_idxs):
             raise ValueError("The qubit indices do not contain all the Clifford indices.")
 
+        self._noise_site = noise_site
         super().__init__(
             name=name,
             qubit_idxs=qubit_idxs,
@@ -101,6 +110,11 @@ class ModelGate(Gate):
     @property
     def model_gate(self) -> Self:
         return self
+
+    @property
+    def noise_site(self) -> Literal["before", "after"] | None:
+        """The noise site specified by the source gate's annotations, if any."""
+        return self._noise_site
 
     @property
     def constituent_gate_idxs(self) -> Iterator[tuple[int, ...]]:
@@ -187,6 +201,7 @@ class ModelGate(Gate):
             and self.name == other.name
             and self.meas_idxs == other.meas_idxs
             and self.prep_idxs == other.prep_idxs
+            and self.noise_site == other.noise_site
             # unordered comparison of qubit_idxs as we'll be testing permuted clifford equality
             and set(self.qubit_idxs) == set(other.qubit_idxs)
         ):
